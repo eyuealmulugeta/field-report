@@ -257,6 +257,7 @@ export function keepMine(remote, mine) {
 
 /** What's new in 2.0, shown once. */
 export const WHATS_NEW = [
+  ['check', 'Seven delay causes, report due at 18:00 (3.21.0)', 'A delay now has one of 7 causes: Weather, Material, Client, Manpower, Equipment, Permit or Other, the same as in Central Hub. Old reports keep the cause they were sent with. The rating now counts a report sent before 18:00 (was 17:30).'],
   ['check', 'Next step by itself, easier marking (3.20.0)', 'Ticking a step done opens the next step not done yet. The tick boxes for missing days show under every filter, from one missing day. The reason for fewer than 12 photos needs no letter count (up to 1,000 letters).'],
   ['check', 'Mark several missing days at once (3.19.0)', 'Reports › Missing: tick the days (or Tick all), then mark them together as day-off or No activity. For the GM and the PE.'],
   ['check', 'Signature on the PDF only (3.17.0)', 'The approver’s signature is no longer shown on the phone screen; it is printed only on the approved PDF.'],

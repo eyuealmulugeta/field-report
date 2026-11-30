@@ -3,7 +3,7 @@
 
 import { html, icon } from '../core/dom.js';
 import { plural } from '../core/util.js';
-import { EQUIP_STATES, MATERIAL_UNITS, DELAY_CAUSES, PARTIES, INCIDENTS, equipmentChoices, materialChoices, photoNeedsCaption } from '../model/day.js';
+import { EQUIP_STATES, MATERIAL_UNITS, causeChoices, PARTIES, INCIDENTS, equipmentChoices, materialChoices, photoNeedsCaption } from '../model/day.js';
 import { stepHead, chips, stepper, mayGallery } from './parts.js';
 import { thumb } from './work.js';
 import { fitLine } from '../pdfbits.js';
@@ -95,7 +95,7 @@ export function delay(c) {
   const tasks = (c.project.setup || {}).tasks || [];
   return {
     head: stepHead('Delay', `${editing ? 'Edit' : 'New'} · ${x.at}`, 'safety'),
-    body: html`<div class="lab">Cause</div>${chips('delay.cause', DELAY_CAUSES, x.cause)}
+    body: html`<div class="lab">Cause</div>${chips('delay.cause', causeChoices(x.cause), x.cause)}
       <div class="lab">Responsible</div>${chips('delay.party', PARTIES, x.party)}
       <div class="two"><div><div class="lab">Hours lost</div>${stepper('delayNum', x.hours, `${x.hours} h`)}</div>
         <div><div class="lab">People idle</div><div class="stp" data-k="idlePeople"><button type="button" data-act="delayPpl" data-d="-1" aria-label="Less">−</button><b>${x.idlePeople}</b><button type="button" data-act="delayPpl" data-d="1" aria-label="More">+</button></div></div></div>
