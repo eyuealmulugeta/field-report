@@ -1147,7 +1147,7 @@ async function sendReport(k, step = () => {}) {
   // 2.7.0: when Send was pressed on the phone (earlier than the arrival when it waited for a connection)
   const pressed = r.queuedAt || Date.now();
   meta.pressedAt = new Date(pressed).toISOString();
-  try { await sendPhotos(k, name, step); } catch (e) {
+  try { await sendPhotos(k, name, step, true); } catch (e) {   // 3.22.0: small copies only; the originals follow
     if (e.code === 'OFFLINE' || e.code === 'BUSY') { queueReport(k); return 'queued'; }
     throw e;
   }
@@ -1170,6 +1170,7 @@ async function sendReport(k, step = () => {}) {
     // 2.23.0 (CH 20b): with the whole report, for Central Hub's copy of the PDF and its edits
     editKey(k, x => { x.signedAt = pdfSignedAt; });
     if (ui.liveRoute === 'both') dbCopy(k);   // 2.35.0: marked when the database answers, else sent again later
+    setTimeout(() => upNow(), 3e3);   // 3.22.0: the camera originals Send left behind go up now, in the background
     // 2.14.0: the day's shared requests go to the office with the report
     for (const q of (store.get().drafts[k] || {}).requests || []) if (q.live) L.requestStatus(q.id, 'requested', { byName: (store.get().profile || {}).name || '', note: `With report ${name}` }).catch(() => {});
     return 'sent';
@@ -1183,8 +1184,18 @@ async function sendReport(k, step = () => {}) {
 
 /** 2.1.0: the report's photos to Drive, before its PDF. Each one is marked (drive = its Drive id, upAt) as it arrives,
  *  so a Send that stops halfway carries on where it stopped. */
-async function sendPhotos(k, name, step) {
-  const todo = (store.get().drafts[k].photos || []).filter(ph => !ph.drive);
+// 3.22.0 (owner, 30 Nov: slow sending): one photo run at a time on the phone (the background run and Send never send the
+// same photo twice), and Send waits only for the small copies (tile + screen); the camera original follows in the background.
+let photoRun = null;
+function sendPhotos(k, name, step, small = false) {
+  const run = (photoRun || Promise.resolve()).catch(() => {}).then(() => photosOnce(k, name, step, small));
+  photoRun = run.finally(() => { if (photoRun === run) photoRun = null; });
+  return run;
+}
+/** Photos still to send: with `small`, those without their small copies; else those without the original in Drive. */
+export const photosTodo = (r, small = false) => ((r && r.photos) || []).filter(ph => !ph.drive && !(small && ph.small));
+async function photosOnce(k, name, step, small) {
+  const todo = photosTodo(store.get().drafts[k], small);
   let i = 0;
   for (const ph of todo) {
     i += 1;
@@ -1195,8 +1206,13 @@ async function sendPhotos(k, name, step) {
     // original is not on this phone (taken before 2.51.0). Time and caption go with it, so the office sees it live.
     const meta = { time: ph.at || '', caption: ph.caption || '', zone: ph.zone || '' }, o = await getPhoto(ORIG(ph.id)).catch(() => null);
     const b64 = async x => (await toDataUrl(x)).split(',')[1];
-    await call('photoPut', { report: name, id: ph.id, kind: 'tile', data: await b64(await tileCopy(o || b)), ...meta });   // 2.78.0: the tile first, so it shows at once
-    if (o) await call('photoPut', { report: name, id: ph.id, kind: 'screen', data: await b64(await screenCopy(o)), ...meta });
+    const cur = (store.get().drafts[k].photos || []).find(y => y.id === ph.id) || ph;
+    if (!cur.small) {
+      await call('photoPut', { report: name, id: ph.id, kind: 'tile', data: await b64(await tileCopy(o || b)), ...meta });   // 2.78.0: the tile first, so it shows at once
+      if (o) await call('photoPut', { report: name, id: ph.id, kind: 'screen', data: await b64(await screenCopy(o)), ...meta });
+      editKey(k, r => { const x = r.photos.find(y => y.id === ph.id); if (x) x.small = true; });   // 3.22.0: seen in Central Hub from here on
+      if (small && o) continue;   // 3.22.0: the original goes later (upNow), not while Send waits
+    }
     const res = await call('photoPut', { report: name, id: ph.id, data: await b64(o || b), ...meta });
     if (o) deletePhoto(ORIG(ph.id)).catch(() => {});
     editKey(k, r => { const x = r.photos.find(y => y.id === ph.id); if (x) { x.drive = res.fileId || 'yes'; x.upAt = Date.now(); } });
@@ -1299,7 +1315,7 @@ async function driveUrl(id) {
   }
   for (const r of Object.values(d)) {
     const ph = (r.photos || []).find(x => x.id === id);
-    const p = ph && ph.drive && store.get().projects.find(x => x.code === r.proj);
+    const p = ph && (ph.drive || ph.small) && store.get().projects.find(x => x.code === r.proj);   // 3.22.0: the screen copy is enough
     if (!p) continue;
     const b = await drivePhoto(pdfName(p, r.date, r.no), id);
     return b ? URL.createObjectURL(b) : '';
@@ -1581,12 +1597,32 @@ async function crewStamp(id) {
 let upping = false;
 async function upNow() {
   const k = key(), r = report(), p = project();
-  if (upping || demo || !navigator.onLine || !r || !p || r.nowork || !(r.photos || []).some(x => !x.drive)) return;
+  if (upping || demo || !navigator.onLine) return;
+  // 3.22.0: the open report, then every sent report whose camera originals are still on this phone (Send leaves them for later)
+  const keys = [...(r && p && !r.nowork && (r.photos || []).some(x => !x.drive) ? [k] : []),
+    ...Object.entries(store.get().drafts || {}).filter(([k2, r2]) => k2 !== k && r2 && r2.sentAt && !r2.nowork && photosTodo(r2).some(photoHere)).map(([k2]) => k2)];
+  if (!keys.length) return;
   upping = true;
-  try { await syncNo(k); const r2 = store.get().drafts[k]; await sendPhotos(k, pdfName(p, r2.date, r2.no), () => {}); }
-  catch { /* sent with the report */ }
+  try {
+    for (const k2 of keys) {
+      const p2 = store.get().projects.find(x => x.code === (store.get().drafts[k2] || {}).proj);
+      if (!p2) continue;
+      if (k2 === k) await syncNo(k2);
+      // 3.22.0 (owner, 30 Nov): photos taken while a run was busy, or after it began, are sent too: again until none is left
+      for (let n = 0; n < 50; n++) {
+        const r2 = store.get().drafts[k2], left = r2 ? photosTodo(r2).filter(photoHere).length : 0;
+        if (!left) break;
+        await sendPhotos(k2, (r2.sent && r2.sent.name) || pdfName(p2, r2.date, r2.no), () => {});
+        if (photosTodo(store.get().drafts[k2]).filter(photoHere).length >= left) break;   // nothing more this phone can send (taken on another phone)
+      }
+    }
+  }
+  catch { /* tried again in 3 minutes, when back online, or with the report */ }
   finally { upping = false; }
 }
+const photoHere = ph => !ph.gone;
+// 3.22.0: a photo still waiting is tried again every 3 minutes while the app is open (a failed send waited for Send before)
+if (typeof document !== 'undefined') setInterval(() => { if (document.visibilityState !== 'hidden') upNow(); }, 3 * 60e3);
 
 /* 2.7.0: Spotlight. Photos and videos wait in the phone's photo store; each goes up alone, then the note. */
 const spotCam = document.getElementById('spotCam'), spotVid = document.getElementById('spotVid');

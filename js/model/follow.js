@@ -250,13 +250,14 @@ export function orphanPhotos(keys, named, day) {
 /** 2.97.0: a draft from this person's other phone: its photo list, plus every photo this phone has that it does not name. */
 export function keepMine(remote, mine) {
   const here = new Set(((mine && mine.photos) || []).map(x => x.id));
-  const theirs = ((remote && remote.photos) || []).filter(x => here.has(x.id) || x.drive);
+  const theirs = ((remote && remote.photos) || []).filter(x => here.has(x.id) || x.drive || x.small);   // 3.22.0: small copies sent count
   const named = new Set(theirs.map(x => x.id));
   return [...theirs, ...((mine && mine.photos) || []).filter(x => !named.has(x.id))];
 }
 
 /** What's new in 2.0, shown once. */
 export const WHATS_NEW = [
+  ['check', 'Faster sending (3.22.0)', 'Send now waits only for the small copies of the photos; the full-quality photos follow by themselves in the background. Photos taken during the day keep going up on their own (tried again every 3 minutes), so fewer are left for Send.'],
   ['check', 'Seven delay causes, report due at 18:00 (3.21.0)', 'A delay now has one of 7 causes: Weather, Material, Client, Manpower, Equipment, Permit or Other, the same as in Central Hub. Old reports keep the cause they were sent with. The rating now counts a report sent before 18:00 (was 17:30).'],
   ['check', 'Next step by itself, easier marking (3.20.0)', 'Ticking a step done opens the next step not done yet. The tick boxes for missing days show under every filter, from one missing day. The reason for fewer than 12 photos needs no letter count (up to 1,000 letters).'],
   ['check', 'Mark several missing days at once (3.19.0)', 'Reports › Missing: tick the days (or Tick all), then mark them together as day-off or No activity. For the GM and the PE.'],
