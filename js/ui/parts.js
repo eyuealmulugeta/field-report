@@ -65,7 +65,7 @@ export const nav = (on, badges = {}, kind = 'reporter', rules = null) => html`<n
 export const head = (title, sub, pill) => html`<header class="hd"><span class="logo-v"><img class="logo" src="icon-192.png" alt="Amistad Prefab"><i>${APP_VERSION}</i></span><div class="hd-t"><b>${title}</b><span>${sub}</span></div>${pill ? html`<span class="r pill info">${pill}</span>` : ''}<button type="button" class="mebtn" data-act="go" data-to="me" aria-label="Me: your name, signature and settings">${icon('user')}</button></header>`;
 
 /** Header for a step: a back button, the step and where it sits in the day. */
-export const stepHead = (title, sub, back = 'today') => html`<header class="hd"><button type="button" class="bk" data-act="go" data-to="${back}" aria-label="Back">${icon('back')}</button><div class="hd-t"><b>${title}</b><span>${sub}</span></div></header>`;
+export const stepHead = (title, sub, back = 'today') => html`<header class="hd"><button type="button" class="bk" data-act="go" data-to="${back}" aria-label="Back">${icon('back')}<span>Back</span></button><div class="hd-t"><b>${title}</b><span>${sub}</span></div></header>`;
 
 export const chips = (field, options, value, extra = '') => html`<div class="chips" role="group">${options.map(o => html`
   <button type="button" class="chip ${o === value ? 'on' : ''}" data-act="pick" data-f="${field}" data-v="${o}" aria-pressed="${o === value}">${o}</button>`)}${extra}</div>`;

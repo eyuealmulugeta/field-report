@@ -319,7 +319,8 @@ async function dayOffSend(date, undo) {
 /** 3.20.0 (owner, 25 Nov): "when one tab is ticked finished, move to the next by default". The Today list when all are done. */
 function goNext(id) {
   const n = report() ? nextStep(report(), id) : '';
-  go(n && S.READY.has(n) ? n : 'today');
+  // 3.23.0 (owner, 6 Dec): the next step takes this step's place, so the phone's back goes to the list, not the step before
+  location.replace('#' + (n && S.READY.has(n) ? n : 'today'));
 }
 async function markMany(kind) {
   const p = project(), days = Object.keys(ui.pick || {}).filter(d => ui.pick[d]).sort(), why = String(ui.naWhy || '').trim();
@@ -2991,6 +2992,7 @@ function route() {
   if (!s.profile.done) return 'profile';
   if (!project()) return 'choose';
   let h = location.hash.slice(1) || 'today';
+  if (h === 'leave') h = 'today';   // 3.23.0: the guard page under the list
   if (h === 'crew') h = 'att';   // 2.10.0: the day's Attendance step is the Office attendance tab
   // 2.6.0: a reviewer or viewer account writes no report: it opens on Review
   if (h === 'review') h = 'reports';   // 2.55.0 (owner): the old Review list is replaced by Reports and Requests
@@ -3219,6 +3221,12 @@ addEventListener('keydown', e => {
 });
 
 window.addEventListener('hashchange', () => {
+  // 3.23.0 (owner, 6 Dec): the phone's back on the main list asks before the app closes
+  if (location.hash === '#leave') {
+    if (confirm('Leave the app? Your draft is saved. OK = Leave, Cancel = Stay.')) history.back();
+    else { history.pushState(null, '', location.pathname + location.search); draw(); }
+    return;
+  }
   if (route() === 'att' && Date.now() - (ui.attTried || 0) > 30e3) { ui.attTried = Date.now(); ACTS.attRefresh(true); }   // 2.10.0; 2.16.0 30 s
   if (route() === 'review' && !(ui.rv && (ui.rv.list || ui.rv.busy))) ACTS.revLoad();   // 2.17.0: the list is there when the tab opens
   if (location.hash.startsWith('#go=') && openLink(location.hash.slice(1))) return;
@@ -3277,6 +3285,8 @@ const reloaded = (() => { try { return performance.getEntriesByType('navigation'
 // 2.42.1: never the answer of the Google sign-in (#state=…&access_token=…): signInReturn reads it below (2.40.0 wiped it)
 const googleBack = /(^#|&)(state|access_token|error)=/.test(location.hash);
 if (location.hash && !location.hash.startsWith('#go=') && !reloaded && !googleBack) history.replaceState(null, '', location.pathname + location.search);
+// 3.23.0 (owner, 6 Dec): a guard page under the main list, so the phone's back asks "Leave the app?" first
+if (!location.hash && !reloaded) { history.replaceState(null, '', location.pathname + location.search + '#leave'); history.pushState(null, '', location.pathname + location.search); }
 // 2.42.0 (owner): notifications are on by default: switched on at once when already allowed, else at the first tap
 // (the phone asks the person once); someone who turned them off stays off
 const autoPush = () => {
