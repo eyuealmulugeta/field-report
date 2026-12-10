@@ -23,7 +23,7 @@ const allOn = c => !!c.ui.allProj && isGM(c);
 const monthOf = c => c.ui.rMonth || c.realToday.slice(0, 7);
 // 3.10.0: an earlier month also keeps the days marked off or No activity (they come with the project's days)
 const marksOf = (c, code, m) => ((c.s.others || {})[code] || []).filter(o => (o.na || o.off) && String(o.date).startsWith(m));
-const othersFor = (c, code) => { const m = monthOf(c), cur = m === c.realToday.slice(0, 7), r = (c.ui.mRows || {})[`${code}|${m}`]; return cur ? (c.s.others || {})[code] || [] : r && [...r, ...marksOf(c, code, m)]; };
+const othersFor = (c, code) => { const m = monthOf(c), cur = m === c.realToday.slice(0, 7), r = (c.ui.mRows || {})[`${code}|${m}`]; return cur ? (c.s.others || {})[code] || [] : [...(r || []), ...marksOf(c, code, m)]; };   // 3.24.1: marks show at once, also before the month's reports load
 export function monthBar(c, codes) {
   const m = monthOf(c), cur = m === c.realToday.slice(0, 7), missing = !cur && codes.some(k => !(c.ui.mRows || {})[`${k}|${m}`]);
   const sm = allOn(c) ? '' : startOf(c.project).slice(0, 7);   // 3.10.0: no month before the project start
