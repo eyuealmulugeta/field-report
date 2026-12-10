@@ -61,7 +61,7 @@ const store = createStore(demo ? memoryStorage() : localStorage, () => { if (Dat
 if (demo) store.set({ drafts: DM.demoDrafts() });
 
 await deviceRestore().catch(() => '');   // 2.56.0: the device id back from IndexedDB or its cache before any request
-const ui = { busy: false, error: '', sheet: '', toast: '', attTab: (() => { try { return ['', 'crew', 'emp'].includes(localStorage.getItem('fr2_attTab')) ? localStorage.getItem('fr2_attTab') : ''; } catch { return ''; } })() };
+const ui = { busy: false, error: '', sheet: '', toast: '', pick: (() => { try { return JSON.parse(localStorage.getItem('fr2_pick') || '{}') || {}; } catch { return {}; } })(), attTab: (() => { try { return ['', 'crew', 'emp'].includes(localStorage.getItem('fr2_attTab')) ? localStorage.getItem('fr2_attTab') : ''; } catch { return ''; } })() };
 if (demo) ui.spotLive = [];   // 2.92.0: Spotlight live starts empty in the demo
 const finalLocked = () => { const r = report(), p = project(); return !r || !p || finalStamp(r, p) === 'APPROVED'; };   // 2.94.0
 const realToday = () => (demo ? DM.demoToday() : todayIn());
@@ -317,6 +317,8 @@ async function dayOffSend(date, undo) {
 }
 /* 3.19.0 (owner, 23 Nov): tick several missing days in Reports (Missing) and mark them together, one day per call. */
 /** 3.20.0 (owner, 25 Nov): "when one tab is ticked finished, move to the next by default". The Today list when all are done. */
+/** 3.24.0 (owner, 10 Dec): the ticked days stay ticked after a reload (only true ones are kept). */
+function keepPick() { try { localStorage.setItem('fr2_pick', JSON.stringify(Object.fromEntries(Object.entries(ui.pick || {}).filter(([, v]) => v)))); } catch { /* storage full or off */ } }
 function goNext(id) {
   const n = report() ? nextStep(report(), id) : '';
   // 3.23.0 (owner, 6 Dec): the next step takes this step's place, so the phone's back goes to the list, not the step before
@@ -339,7 +341,7 @@ async function markMany(kind) {
     const others = store.get().others || {}, keep = (others[p.code] || []).filter(o => (kind === 'noAct' ? !o.na : !o.off));
     store.set({ others: { ...others, [p.code]: [...keep, ...(kind === 'noAct' ? naEntries(got) : offEntries(got))] } });
   }
-  ui.pick = {}; if (kind === 'noAct') ui.naWhy = ''; else ui.offNote = '';
+  ui.pick = {}; keepPick(); if (kind === 'noAct') ui.naWhy = ''; else ui.offNote = '';
   ui.busy = false; draw();
   toast(bad.length ? `Not marked: ${bad.join('; ')}` : `${days.length} day${days.length === 1 ? '' : 's'} marked. Central Hub is told.`);
 }
@@ -1845,8 +1847,8 @@ const ACTS = {
   projPop: () => { ui.projPop = !ui.projPop; draw(); },
   // 3.6.0 (owner, 17 Nov): the GM or the PE marks a missing day as a day off, with the reason; or changes it back
   dayOff(d) { return dayOffSend(d.v, false); },
-  pickDay(d) { ui.pick = { ...(ui.pick || {}), [d.v]: !(ui.pick || {})[d.v] }; draw(); },   // 3.19.0
-  pickAllDays(d) { const all = String(d.v || '').split(',').filter(Boolean), on = all.some(x => !(ui.pick || {})[x]); ui.pick = on ? Object.fromEntries(all.map(x => [x, true])) : {}; draw(); },
+  pickDay(d) { ui.pick = { ...(ui.pick || {}), [d.v]: !(ui.pick || {})[d.v] }; keepPick(); draw(); },   // 3.19.0; 3.24.0 kept across reloads
+  pickAllDays(d) { const all = String(d.v || '').split(',').filter(Boolean), on = all.some(x => !(ui.pick || {})[x]); ui.pick = on ? Object.fromEntries(all.map(x => [x, true])) : {}; keepPick(); draw(); },
   dayOffMany() { return markMany('dayOff'); },
   noActMany() { return markMany('noAct'); },
   /* 3.8.0: Request report */

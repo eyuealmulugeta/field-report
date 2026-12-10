@@ -257,6 +257,7 @@ export function keepMine(remote, mine) {
 
 /** What's new in 2.0, shown once. */
 export const WHATS_NEW = [
+  ['check', 'Ticks in line (3.24.0)', 'On Reports, the box to tick each missing day now sits in that day’s row, every time, and stays ticked after a reload.'],
   ['check', 'Back button (3.23.0)', 'Every part of the report has "← Back" at the top left to return to the list. The phone back button also goes to the list, and on the list it asks before closing the app. Your entries are always saved.'],
   ['check', 'Faster sending (3.22.0)', 'Send now waits only for the small copies of the photos; the full-quality photos follow by themselves in the background. Photos taken during the day keep going up on their own (tried again every 3 minutes), so fewer are left for Send.'],
   ['check', 'Seven delay causes, report due at 18:00 (3.21.0)', 'A delay now has one of 7 causes: Weather, Material, Client, Manpower, Equipment, Permit or Other, the same as in Central Hub. Old reports keep the cause they were sent with. The rating now counts a report sent before 18:00 (was 17:30).'],
