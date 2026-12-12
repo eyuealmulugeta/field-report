@@ -41,6 +41,10 @@ export const dueDefault = today => `${today}T23:59`;
 /** Is a request open (not submitted, not cancelled)? */
 export const reqOpen = r => !!r && !r.sub && !r.cx;
 /** May another request go now? { ok, next: 'HH:MM' } (one every 4 hours while the day is missing). */
+/** 3.28.2 (owner, 12 Dec: opening Sun 6 Dec made it "Report #146 · Not sent" and its Missing tick went away): a report
+ * nobody wrote in yet (no edit, no work line, no photo, not signed) is only an opened day. */
+export const touched = r => !!((r.edits || []).length || (r.items || []).length || (r.photos || []).length || r.signed || r.nowork);
+
 export function reqGap(r, now = Date.now()) {
   if (!r || r.sub || !r.at) return { ok: true, next: '' };
   const t = Date.parse(r.at) + REQ_GAP_H * 3600e3;
@@ -107,7 +111,8 @@ export function monthDays(today, project, drafts, known = {}, others = [], real 
       row.last = lastStep(k && k.history) || { kind: 'submit', at: r.sentAt };   // 2.17.0
       row.late = lateTag(d, r.firstSentAt || r.sentAt, lateAfter(project));   // 2.47.0: a re-send after a send-back keeps the first send's tag
     } else if (r && r.queuedAt) row.kind = 'queued';
-    else if (r && r.start) row.kind = d === real ? 'today' : 'draft';
+    else if (r && r.start && (d === real || touched(r))) row.kind = d === real ? 'today' : 'draft';
+    else if (r && r.start) { row.kind = isOff(project, d) ? 'off' : marked.has(d) ? 'dayoff' : na.has(d) ? 'noact' : 'missing'; row.no = ''; row.name = ''; }   // 3.28.2: an earlier day only opened stays Missing (can be ticked)
     else row.kind = d === real && !marked.has(d) && !na.has(d) ? 'today' : isOff(project, d) ? 'off' : marked.has(d) ? 'dayoff' : na.has(d) ? 'noact' : 'missing';
     if (marked.has(d)) row.off = marked.get(d);
     if (na.has(d)) row.na = na.get(d);
