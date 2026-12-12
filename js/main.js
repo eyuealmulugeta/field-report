@@ -19,7 +19,7 @@ import * as D from './ui/desk.js';
 import * as Y from './ui/day.js';
 import { newEquipment, newReceived, newDelay } from './model/day.js';
 import * as E from './ui/end.js';
-import { newRequest, newPlanLine, unfinishedWork, reportMeta, fromLive, mergeRequests } from './model/end.js';
+import { newRequest, newPlanLine, unfinishedWork, reportMeta, fromLive, mergeRequests, badMaterial } from './model/end.js';
 import { photoCaption, weatherFile } from './pdfbits.js';   // 3.18.0 (Release C): the PDF maker loads when a PDF is made
 const PDF = () => import('./pdf.js');
 import { progressRows, CLIENT_PHOTOS, spreadIds, clientIds, fewOk, FEW_MIN, FEW_MAX } from './model/pdfplan.js';
@@ -241,8 +241,7 @@ async function loadProjects() {
     if (JSON.stringify(rows) !== JSON.stringify(r.crew.rows)) { drafts[k] = { ...r, crew: { ...r.crew, rows }, updated: Date.now() }; changed = true; }
   }
   if (changed) store.set({ drafts });
-  await loadSetup();
-  loadNumbers().catch(() => {});
+  await loadSetup();   // 3.28.0: loadSetup also gets the numbers now
 }
 
 /** 3.3.0 (owner, 15 Nov): the numbers the server keeps for the project in use, so renumbered reports show their new number. */
@@ -252,15 +251,19 @@ async function loadNumbers() {
   const q = await call('numbers', { code: p.code });
   const nos = (q && q.nos) || {}, d = renumbered(store.get().drafts, p.code, nos);
   const top = Math.max(0, ...Object.values(nos).map(Number).filter(Boolean));
+  const was = store.get().lastNo[p.code] || 0;
   store.set({ ...(d ? { drafts: d } : {}), ...(top ? { lastNo: { ...store.get().lastNo, [p.code]: top } } : {}) });
   ui.nos = { ...(ui.nos || {}), [p.code]: nos };
-  if (d) draw();
+  if (d || top !== was) draw();   // 3.28.0: today's number shows at once
 }
 
 /** The office's lists for the project in use: tasks, milestones, work types, zones. Kept on the phone for offline days. */
 async function loadSetup() {
   const p = project();
   if (!p) return;
+  // 3.28.0 (owner, 12 Dec: "Report #101" on the GM's computer, the last report was No. 151): the server's numbers for
+  // the project chosen, every time a project is chosen (was only at sign-in, and only when a project was already chosen)
+  loadNumbers().catch(() => {});
   const r = await call('getSetup', { proj: p.code }).catch(() => null);
   if (!r || !r.setup) return;
   store.set({ projects: store.get().projects.map(x => (x.code === p.code ? { ...x, setup: r.setup } : x)) });
@@ -2760,7 +2763,7 @@ const ACTS = {
   saveRecv(d) {
     const x = ui.recv;
     // 3.12.0 (owner, 19 Nov): the photo is asked for on every delivery but is optional; without one the delivery keeps the time it was opened
-    if (!String(x.name || '').trim()) return toast('Write or pick the material first.');
+    if (badMaterial(x.name)) return toast('Write or pick the material first.');   // 3.28.0: not "Select material"
     x.name = x.name.trim(); x.qty = num(x.qty);
     edit(r => { const i = r.received.findIndex(y => y.id === x.id); if (i >= 0) r.received[i] = x; else r.received.push(x); r.done.materials = false; });
     toast('Delivery saved.');
