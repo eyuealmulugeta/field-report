@@ -795,7 +795,9 @@ mark { background: #ffe58a; color: inherit; border-radius: 3px; padding: 0 2px; 
 .weekrow .wk-day:active { background: var(--soft, #eef3f4); }
 
 /* 3.19.0: tick several missing days (Reports, Missing) */
-.box.picking { display: grid; grid-template-columns: 44px 1fr; align-items: center; }
+/* 3.28.1 (owner, 12 Dec: "no option" for Sun 6 Dec): the list is one column again; the 3.19.0 grid (44px 1fr) put every
+   other day row, tick included, into the 44 px column once 3.24.0 moved the tick inside the row */
+.box.picking { display: block; }
 /* 3.24.0 (owner, 10 Dec): the tick sits in its day's row (one .pickrow), 44 px tap area, 22 px box, never on a line of its own */
 .pickrow { display: flex; align-items: center; border-top: 1px solid var(--line-2); break-inside: avoid; }
 .pickrow:first-child { border-top: 0; }
