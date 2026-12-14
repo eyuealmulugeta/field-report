@@ -1,5 +1,6 @@
 // ?demo: the app with Report #100's project and no server, for checking on a phone or in a browser.
 // Nothing leaves the browser. The crew names are placeholders, not the real crew.
+import { typesFor } from './model/notif.js';   // 3.29.0
 
 export const DEMO_TODAY = '2026-10-20';
 
@@ -101,6 +102,8 @@ const REVIEW = [
 ];
 const CREW_WAIT = [{ id: 'cw1', name: 'Girma T', trade: 'Mason', wage: 0, tradeWage: 450 }, { id: 'cw2', name: 'Lemlem A', trade: 'Mason', wage: 0, tradeWage: 450 }];
 
+const NOTIF = { prefs: { off: [], q: null }, locked: [] };   // 3.29.0
+
 export async function demoServer(action, body) {
   await wait(250);
   const s = SIM && simServer(action, body);
@@ -115,6 +118,13 @@ export async function demoServer(action, body) {
       return { ok: true, token: 'demo', who: 'demo', role: q.has('admin') ? 'admin' : q.has('pm') ? 'coordinator' : q.has('viewer') ? 'viewer' : 'engineer', email: 'demo@example.com', name: q.has('pm') ? 'Demo Project Engineer' : 'Demo Engineer', days: 30 };
     }
     case 'devices': return { ok: true, devices: DEVICES, refused: REFUSED };
+    // 3.29.0: Me › Notifications I get, kept in this page's memory only (?demo&admin shows the Admin's locks)
+    case 'notifGet': case 'notifPut': case 'notifLock': {
+      const adm = new URLSearchParams(location.search).has('admin');
+      if (action === 'notifPut') NOTIF.prefs = { off: (body.off || []).filter(k => !NOTIF.locked.includes(k)), q: body.quiet || null };
+      if (action === 'notifLock' && adm) NOTIF.locked = body.locked || [];
+      return { ok: true, types: typesFor(adm ? 'admin' : 'engineer'), prefs: NOTIF.prefs, locked: NOTIF.locked, admin: adm };
+    }
     case 'devDecide': {
       const d = DEVICES.find(x => x.dev === body.device);
       if (d) Object.assign(d, { st: body.decision === 'approve' ? 'ok' : 'deny', by: 'Demo Admin', at: new Date().toISOString() });

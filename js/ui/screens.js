@@ -16,6 +16,7 @@ import { totals, STATES, STATE_LETTER, initials, wageDiffers, CREW_ST_WORD, crew
 import { thumb } from './work.js';
 import { head, stepHead, nav, chips, stepper, dayList, kpi, isGM, projTop, dashBtn, mayDash } from './parts.js';
 import { shotsBtn } from './share.js';
+import { notifBox } from './notif.js';   // 3.29.0
 
 /** 2.4.0: the saved signature, or a button to sign full screen (or choose a PNG). */
 const sigLine = p => (p.sig ? html`<div class="box pad sigbox"><img src="${p.sig}" alt="Your signature"><div class="spread small"><span class="muted">Signs every report you send</span><button type="button" class="btn t slim" data-act="sigFull">Change</button></div></div>`
@@ -508,6 +509,7 @@ export function me(c) {
       <p class="muted tiny">The reminder to send the report is set for the whole project with its working hours (Me, Crew & Hours): ${(pr && pr.remindAt) || '17:00'}.</p>
       ${tog('pushOn', '', !!p.push || !!c.ui.pushBusy, 'Notifications', c.ui.pushBusy ? 'Turning on…' : p.push ? 'On: the office\'s answers come to this phone' : 'When the office approves or sends back a report')}
       ${p.push ? html`<button type="button" class="btn t" data-act="pushTest">Send a test notification</button>` : ''}
+      <div class="k">Notifications I get</div>${isDemo() || c.s.auth ? notifBox(c.ui) : ''}
       ${tog('flipPref', 'dark', !!p.dark, 'Dark mode', 'Easier on the eyes at night')}
       <button type="button" class="btn o" data-act="refresh" ${c.ui.refreshing ? 'disabled' : ''}>${c.ui.refreshing ? 'Refreshing…' : 'Refresh lists from the office'}</button>
       <button type="button" class="btn t" data-act="signout">Sign out</button>

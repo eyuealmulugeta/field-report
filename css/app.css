@@ -811,3 +811,10 @@ input[type="checkbox"] { width: 22px; height: 22px; margin: 0; flex: none; accen
 label.check { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .checks-row { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
 .many-bar .btn { margin-top: 6px; }
+
+/* 3.29.0: Me › Notifications I get */
+.notif-set .notif-g { margin: 14px 2px 4px; align-items: center; }
+.notif-set .notif-g .btn { margin-left: 6px; }
+.notif-set .tog[disabled] { opacity: .6; }
+.notif-set .notif-lock { margin: -2px 0 6px auto; display: block; }
+.notif-set input[type=time] { width: 7.5em; display: inline-block; margin-left: 4px; }

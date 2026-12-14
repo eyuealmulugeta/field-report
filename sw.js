@@ -2,7 +2,7 @@
 // (so a new upload is picked up at once) and the kept copy is used when there is no connection.
 // The PDF libraries are the app's own files (js/vendor/, 3.25.0). Google sign-in, the script and OneSignal always go to the network.
 
-const CACHE = 'fr2-v177';   // 2.0.0: at the main address (Field Report 1 lives on at /v1/ with its own afr- cache)
+const CACHE = 'fr2-v178';   // 2.0.0: at the main address (Field Report 1 lives on at /v1/ with its own afr- cache)
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/main.js', 'manifest.webmanifest', 'icon-192.png', 'img/watermark.webp'];
 
 self.addEventListener('install', e => {

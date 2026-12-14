@@ -7,6 +7,7 @@ import { partOf, slotOf } from './model/rating.js';   // 2.18.0   // 2.16.1
 import { html } from './core/dom.js';
 import { createStore, memoryStorage } from './core/store.js';
 import { todayIn, timeIn, num, weekday, uid } from './core/util.js';
+import { offAfter } from './model/notif.js';   // 3.29.0
 import { codesOf, pdfName } from './core/names.js';
 import { newReport, draftKey, STEPS, weatherTerm, stepOfScreen, doneCount, dbWaiting, nextStep } from './model/report.js';
 import { mergeStaff, withPreparer, attendanceRows, crewPhotoState, crewCloses, CREW_ST_WORD, withTeam, normTrade, markKey, applyMarks } from './model/crew.js';
@@ -210,6 +211,15 @@ function editKey(k, fn) {
 const token = () => (store.get().auth || {}).token;
 /** 2.92.0: who sees Spotlight live (the rules give it to the Admin and the GM only). */
 const seesSpots = () => P.seesSpotLive({ s: store.get() });
+
+/** 3.29.0: Me › Notifications I get: read or save the choices on the server, then redraw. */
+async function notifCall(action, body) {
+  ui.notif = { ...(ui.notif || {}), busy: true, err: '' }; draw();
+  try { const r = await call(action, body); ui.notif = { types: r.types || [], prefs: r.prefs || { off: [], q: null }, locked: r.locked || [], admin: !!r.admin }; if (action !== 'notifGet') toast('Saved. It applies on all your phones.'); }
+  catch (e) { ui.notif = { ...(ui.notif || {}), busy: false, err: e.message || 'Could not reach the office' }; if (ui.notif.types) toast(`Not saved: ${ui.notif.err}`); }
+  draw();
+}
+const notifSave = (off, quiet) => notifCall('notifPut', { off, quiet });
 
 async function call(action, body) {
   try { return await post(action, body, token()); }
@@ -2603,6 +2613,37 @@ const ACTS = {
   inboxClear() { ui.inboxOpen = false; store.set({ inboxSeen: ((store.get().inbox || [])[0] || {}).t || '' }); },
   inboxToggle() { ui.inboxOpen = !ui.inboxOpen; draw(); },
   inboxMore() { ui.inboxAll = !ui.inboxAll; draw(); },
+  /* 3.29.0 (owner, 14 Dec): Me › Notifications I get (script 7.86.0 keeps the choices and checks them before sending) */
+  async notifOpen() { await notifCall('notifGet', {}); },
+  notifFlip(d) {
+    const n = ui.notif; if (!n || !n.types || n.busy) return;
+    const t = n.types.find(x => x.k === d.k); if (!t) return;
+    if ((n.locked || []).includes(t.k)) { toast('The Admin keeps this one on for everyone.'); return; }
+    const on = (n.prefs.off || []).includes(t.k);
+    if (!on && t.keep && !confirm(`Turn off "${t.l}"? It is a security or approval alert: you may miss something that waits for you.`)) return;
+    notifSave(offAfter(n.prefs.off || [], [t.k], on, n.locked), n.prefs.q);
+  },
+  notifAll(d) {
+    const n = ui.notif; if (!n || !n.types || n.busy) return;
+    const items = n.types.filter(t => t.g === d.g), on = d.on === '1';
+    const keep = items.filter(t => t.keep && !(n.locked || []).includes(t.k));
+    let keys = items.map(t => t.k);
+    if (!on && keep.length && !confirm(`Turn off all of ${d.g}, including ${keep.map(t => t.l).join(', ')}? Press Cancel to keep those on.`)) keys = keys.filter(k => !keep.some(t => t.k === k));
+    notifSave(offAfter(n.prefs.off || [], keys, on, n.locked), n.prefs.q);
+  },
+  notifQuiet() { const n = ui.notif; if (!n || !n.types || n.busy) return; notifSave(n.prefs.off || [], n.prefs.q ? null : { from: '22:00', to: '06:00' }); },
+  notifQuietSave() {
+    const f = document.getElementById('nqFrom')?.value || '', t = document.getElementById('nqTo')?.value || '';
+    if (!/^\d\d:\d\d$/.test(f) || !/^\d\d:\d\d$/.test(t) || f === t) { toast('Choose two different times.'); return; }
+    notifSave(ui.notif.prefs.off || [], { from: f, to: t });
+  },
+  async notifLock(d) {
+    const n = ui.notif; if (!n || !n.admin || n.busy) return;
+    const lk = (n.locked || []).includes(d.k), next = lk ? n.locked.filter(k => k !== d.k) : [...(n.locked || []), d.k];
+    if (!confirm(lk ? 'Unlock it? Each person can turn it off again.' : 'Lock it on for everyone? Nobody can turn it off until you unlock it.')) return;
+    await notifCall('notifLock', { locked: next });
+  },
+
   async pushTest() {
     try { const r = await call('pushtest', {}); toast(r.ok ? 'Test sent. It should arrive in a few seconds.' : `Test failed: ${r.error || r.skipped || 'no answer'}`); }
     catch (e) { toast(`Test failed: ${e.message}`); }
